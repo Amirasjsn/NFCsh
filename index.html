@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>شطرنج کامل NFCMart 😎</title>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1e3c72">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="chess-icon.png">
+<style>
+  * { box-sizing: border-box; margin:0; padding:0; }
+  body, html { font-family:'Vazirmatn', sans-serif; background: #1e3c72; min-height:100vh; display:flex; justify-content:center; align-items:flex-start; color:#fff; padding:20px; }
+
+  #loadingScreen {
+    position:fixed; top:0; left:0; width:100%; height:100%; background:#1e3c72; display:flex; justify-content:center; align-items:center; z-index:100; flex-direction:column;
+  }
+  #loadingScreen h1 { margin-bottom:20px; font-size:2em; }
+  .spinner { border:6px solid rgba(255,255,255,0.2); border-top:6px solid #060934; border-radius:50%; width:50px; height:50px; animation:spin 1s linear infinite; }
+  @keyframes spin { 0%{transform:rotate(0deg);}100%{transform:rotate(360deg);} }
+
+  .container { text-align:center; display:none; flex-direction:column; align-items:center; }
+  .chessboard { display:grid; grid-template-columns:repeat(8,50px); grid-template-rows:repeat(8,50px); gap:0; border:2px solid #12033d; margin-bottom:12px; border-radius:12px; overflow:hidden; }
+  .cell { width:50px; height:50px; display:flex; justify-content:center; align-items:center; font-size:32px; cursor:pointer; }
+  .cell.light { background:#054e8f; }
+  .cell.dark { background:#063a30; }
+  .info { font-size:18px; margin-bottom:12px; }
+  .selected { outline:3px solid yellow; }
+  table { margin: 20px auto; border-collapse: collapse; font-size:18px; background:rgba(0,0,0,0.2); border-radius:8px; }
+  th, td { border:1px solid #fff; padding:8px 12px; border-radius:4px; }
+  button { padding:10px 20px; margin-top:10px; border:none; border-radius:8px; background:#71cdd2; color:#1e3c72; font-weight:bold; cursor:pointer; }
+  button:hover { background:#f0f0f0; }
+</style>
+</head>
+<body>
+<div id="loadingScreen">
+  <h1>NFCMart</h1>
+  <div class="spinner"></div>
+</div>
+<div class="container" id="gameContainer">
+  <div class="info" id="turnInfo">نوبت: سفید</div>
+  <div class="chessboard" id="board"></div>
+  <button onclick="resetBoard()">شروع دوباره</button>
+
+  <h2>جدول امتیاز</h2>
+  <table>
+    <tr><th>بازیکن</th><th>امتیاز</th></tr>
+    <tr><td>سفید</td><td id="whiteScore">0</td></tr>
+    <tr><td>سیاه</td><td id="blackScore">0</td></tr>
+  </table>
+</div>
+<script>
+const loadingScreen = document.getElementById('loadingScreen');
+const gameContainer = document.getElementById('gameContainer');
+setTimeout(()=>{ loadingScreen.style.display='none'; gameContainer.style.display='flex'; },2000);
+
+const board = document.getElementById('board');
+const turnInfo = document.getElementById('turnInfo');
+let turn = 'white';
+let selectedCell = null;
+let whiteScore = 0;
+let blackScore = 0;
+
+const initialSetup = [
+  '♖','♘','♗','♕','♔','♗','♘','♖',
+  '♙','♙','♙','♙','♙','♙','♙','♙',
+  '','','','','','','','',
+  '','','','','','','','',
+  '','','','','','','','',
+  '','','','','','','','',
+  '♟','♟','♟','♟','♟','♟','♟','♟',
+  '♜','♞','♝','♛','♚','♝','♞','♜'
+];
+
+function createBoard() {
+  board.innerHTML = '';
+  for(let i=0;i<64;i++){
+    const cell = document.createElement('div');
+    cell.classList.add('cell');
+    cell.classList.add((Math.floor(i/8)+i)%2===0?'light':'dark');
+    cell.dataset.index=i;
+    cell.textContent=initialSetup[i];
+    cell.addEventListener('click',()=>handleClick(i));
+    board.appendChild(cell);
+  }
+}
+
+function resetBoard(){
+  selectedCell=null;
+  turn='white';
+  turnInfo.textContent='نوبت: سفید';
+  whiteScore=0;
+  blackScore=0;
+  document.getElementById('whiteScore').textContent=whiteScore;
+  document.getElementById('blackScore').textContent=blackScore;
+  createBoard();
+}
+
+function handleClick(index){
+  const cell=board.children[index];
+  const piece=cell.textContent;
+  if(!selectedCell){
+    if(piece==='') return;
+    if((turn==='white' && '♖♘♗♕♔♙'.includes(piece)) || (turn==='black' && '♜♞♝♛♚♟'.includes(piece))){
+      selectedCell=index;
+      cell.classList.add('selected');
+    }
+  } else {
+    movePiece(selectedCell,index);
+    board.children[selectedCell].classList.remove('selected');
+    selectedCell=null;
+  }
+}
+
+function movePiece(from,to){
+  const fromCell=board.children[from];
+  const toCell=board.children[to];
+  const fromPiece=fromCell.textContent;
+  const toPiece=toCell.textContent;
+  if(toPiece==='' || (turn==='white'? '♜♞♝♛♚♟'.includes(toPiece):'♖♘♗♕♔♙'.includes(toPiece))){
+    if(toPiece!==''){
+      if('♖♘♗♕♔♙'.includes(toPiece)) blackScore+=1;
+      else whiteScore+=1;
+      document.getElementById('whiteScore').textContent=whiteScore;
+      document.getElementById('blackScore').textContent=blackScore;
+    }
+    toCell.textContent=fromPiece;
+    fromCell.textContent='';
+    turn=turn==='white'?'black':'white';
+    turnInfo.textContent=`نوبت: ${turn==='white'?'سفید':'سیاه'}`;
+  }
+}
+
+createBoard();
+</script>
+</body>
+</html>
